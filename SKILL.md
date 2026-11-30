@@ -7,44 +7,57 @@ description: >-
   and structural Graph Diff for rapid architectural review.
 ---
 
-# Arch Graph & Blind Diff（三层语义图谱 + 产物看板 + 冒泡图 Diff 工作流）
+# Arch Graph & Blind Diff（金字塔分层图谱 + 盲审同步 + 人类友好审阅台）
 
-应对 AI 高速产码后的审阅瓶颈：**不靠人工逐行看代码跟上节奏，而是用「直观产物对比看板 + 人话冒泡逻辑图 Diff + 真实数据样例」完成因果理解和最终验收**。
+应对 AI 高速产码后的审阅瓶颈：**不靠人工逐行看代码，而是按金字塔结构（结论先行、以上统下、归类分组、逻辑递进）并用直观白话，把“改了什么、解决了什么老问题、为什么这样改”逐层讲清楚**。
 
-1. 初始化仓库时，生成**三层完全解耦、100% 覆盖源码**、先讲人话价值再括号标符号的 Excalidraw 图集，并在 `diagrams/hierarchy.json` 声明 `L1 → L2 → L3` 下钻链路；
-2. 每次代码演进（Git commit 或工作区改动）后，通过**信息防火墙**只把纯代码差异喂给隔离的**盲审子代理（Blind Subagent）**同步图谱，再用确定性脚本算出带**变更冒泡下钻（Bubble-Up）**、**直观产物看板**与**真实数据快照**的交互式 HTML 审阅台。
+1. 初始化仓库时，按**严格单父节点从属树**生成三层图集（`L1 → L2 → L3`，详略有度、100% 覆盖源码），节点先用白话讲清功能再括号标源码符号，并在 `diagrams/hierarchy.json` 声明 `L1 → L2 → L3` 从属关系；
+2. 每次代码演进（Git commit 或工作区改动）后，通过**信息防火墙**只把纯代码差异喂给隔离的**盲审子代理（Blind Subagent）**同步图谱，再装配面向人类审阅者的金字塔式交互 HTML 审阅台。
+
+---
+
+## 核心原则：金字塔结构 + 去黑话
+
+1. **结论先行**：审阅台最上方先给「1 句话总结论 + 对应原始问题与设计的 2–4 组分组卡片」，每张子图顶部先给「本层 1 句话结论」。
+2. **以上统下（严格单父节点从属树 + 详略有度）**：
+   - `L1`：只讲系统分成哪几大块、哪几块有改动（不堆内部辅助函数、字段或参数细节）；
+   - `L2`：只讲单个模块从头到尾的步骤与改动（严格归属于 L1 某一个父节点）；
+   - `L3`：只展开某一步的具体拦截规则、边界条件或保存字段（**数据结构/字段随各自所属流程分支下钻展开，禁止把所有 Schema 横向拼成独立大表**）。
+3. **归类分组与去冗余**：图上用极简白话看结构变化；图下给出精简的「环节 | 改前 → 改后 | 具体例子」对照表（不复读图上文字、不暴露内部 node ID、不铺开十几张零散小卡）；逐节点 / 连边原始 Diff 默认折叠，点击图上节点再按需展开定位。
+4. **逻辑递进**：所有清单、对照表和展开后的逐节点 Diff 都严格按流程顺序（画布从上到下、从左到右 `(round(y/140), x)`）排列，禁止按内部 ID 字母序乱排。
+5. **去黑话（Plain-Language Rule）**：面向人类审阅，减少僵硬的计算机术语，**禁用**「契约、合同、载荷、协议、互斥接管、路径键、双模式、抗错原子、归因执行阶段、黑匣子」等抽象黑话；直接写清“放入哪类文件、检查什么条件、拦住什么错误、存进哪个字段”，括号 `(symbol)` 严格仅作末尾查码锚点。
 
 ---
 
 ## 工作模式一：初始化三层架构图集（`init`）
 
-严格按四阶段流水线推进，完整设计规范与坐标表见 [design-and-layout-spec.md](./references/design-and-layout-spec.md)。
+完整设计规范与坐标表见 [design-and-layout-spec.md](./references/design-and-layout-spec.md)。
 
-### 阶段 1：三层解耦拆分与层级映射（Design & Split）
-| 层级 | 文件命名 | 严格职责边界 | 禁止混入 |
+### 阶段 1：严格从属树拆分与详略控制（Design & Split）
+| 层级 | 文件命名 | 严格职责与详略边界 | 禁止混入 |
 |---|---|---|---|
-| **L1** | `L1_01_*.excalidraw` | 问题张力、7 步闭环主轴、算力/防作弊顶翼、演进路线对照 | 单函数参数、Schema 逐字段明细 |
-| **L2** | `L2_01..NN_*.excalidraw` | 按核心子系统拆图：多文件协作、存储/提示词/路由/沙盒接口契约 | 单变量公式阈值、底层行级补丁细节 |
-| **L3** | `L3_01..NN_*.excalidraw` | 数据结构全字段词典、精确数学公式与悖论、晋升回滚锁、攻防对抗矩阵 | 高层闭环复述 |
+| **L1** | `L1_01_*.excalidraw` | 整体流程主闭环、入口/回放边界、哪几块发生了演进 | 内部函数参数、目录白名单规则、逐字段明细 |
+| **L2** | `L2_01..NN_*.excalidraw` | 单父节点下的模块主步骤（如工作区准备、评测核分、裁决保存）与分支改动 | 具体正则/数值边界、JSON 逐字段清单 |
+| **L3** | `L3_01..NN_*.excalidraw` | 所属 L2 某一步的具体规则、边界条件、异常兜底与读写字段说明 | 跨分支无关字段混拼、高层主闭环复述 |
 
 同步建好两份索引文件：
-- `diagrams/README.md`：**100% 源码模块 → L2 → L3 覆盖映射表**；
-- `diagrams/hierarchy.json`：声明 `{ "L1_xxx.excalidraw": { "node_id": "L2_yyy.excalidraw" }, ... }`，让审阅台支持点击下钻与变更冒泡。
+- `diagrams/README.md`：**100% 源码文件 → L2 → L3 覆盖与从属映射表**；
+- `diagrams/hierarchy.json`：声明严格单父节点从属映射 `{ "L1_xxx.excalidraw": { "node_id": "L2_yyy.excalidraw" }, ... }`，保障每张下层子图只归属于上一层的某一个具体节点。
 
-### 阶段 2：内容填充（Value-First + 括号查码）
-每个节点严格遵守 `1..3` 行短文本规则（禁止大段文字）：
-- **第 1–2 行**：用直白中文说明**干什么用 / 解决什么工程痛点 / 有何价值**。
-- **第 3 行**：在括号 `(...)` 内标出**精确的函数名、字段名或常量名**（供定位使用）。
+### 阶段 2：内容填充（白话先讲用途 + 括号查码）
+每个节点严格遵守 `1..3` 行短文本规则（禁止黑话和大段文字）：
+- **第 1–2 行**：用日常直观语言说清**这一步干什么 / 解决什么问题 / 拦住什么风险**；
+- **第 3 行**：在括号 `(...)` 内标出**精确的函数名、字段名或文件名**（供定位代码）；
 - **字数与行宽硬上限**（按 `fs=13`，ASCII 计 1 单位，中文计 2 单位）：`rectangle <= 38`，`ellipse <= 34`，`diamond <= 30`。
 
-### 阶段 3：组合排布（确定性主轴 + 有序分支 + 外围零交叉走廊）
-使用可复用绘图库 [canvas_builder.py](./scripts/canvas_builder.py) 生成：
-- **图元分工**：`ellipse` 为核心引擎/状态枢纽；`diamond` 为门禁裁决/风险悖论/条件判断；`rectangle` 为具体机制/字段组/对照项。`roughness=0`、`fontFamily=5`。
-- **线型分级**：`kind="spine"`（3px 加粗实线，编号 `①→⑦` 串联主轴）；`kind="trib"`（1.8px 细线，列对齐或左树干挂靠主轴两侧）；`kind="loop"`（2px 虚线，专用外廊 `corridor_x`/`corridor_y`/`abs_mids` 绕行，**零穿卡、零穿标题**）。
-- **稳定节点 ID（关键）**：每个节点使用语义稳定的 `nid`（如 `s2`、`c4a_1`、`u3`），保障跨 commit 图谱精准匹配与冒泡下钻。
+### 阶段 3：组合排布（确定性主轴 + 有序分支 + 零交叉走线）
+使用 [canvas_builder.py](./scripts/canvas_builder.py) 生成：
+- **图元分工**：`ellipse` 为流程核心环节/处理步骤；`diamond` 为判断/拦截门槛；`rectangle` 为动作说明/输入输出/记录项。`roughness=0`、`fontFamily=5`。
+- **线型分级**：`kind="spine"`（3px 加粗实线，串联主流程）；`kind="trib"`（1.8px 细线，挂靠支线）；`kind="loop"`（2px 虚线，外围走廊绕行，**零穿卡、零穿标题**）。
+- **稳定节点 ID（关键）**：使用语义稳定的 `nid` 跨版本匹配，并在 UI 审阅层隐藏技术 ID、优先展示人话标题。
 
 ### 阶段 4：机械完整性校验（Validation）
-每次生成或修改图集后，必须运行 [verify_atlas.py](./scripts/verify_atlas.py)：
+每次生成或修改图集后，运行 [verify_atlas.py](./scripts/verify_atlas.py)：
 
 ```bash
 python3 .agents/skills/arch-graph-diff/scripts/verify_atlas.py \
@@ -54,12 +67,12 @@ python3 .agents/skills/arch-graph-diff/scripts/verify_atlas.py \
 
 ---
 
-## 工作模式二：Git 跨版本盲审同步与演进审阅面板（`sync-and-diff`）
+## 工作模式二：Git 跨版本盲审同步与金字塔审阅台（`sync-and-diff`）
 
-核心铁律：**绝不把用户需求、开发计划或 commit message 喂给画图代理**；审阅交付给人类时，把**真实运行产物变化**与**冒泡逻辑图 Diff**同屏呈现，辅助人类免读代码理解全貌。具体协议见 [blind-diff-protocol.md](./references/blind-diff-protocol.md)。
+核心铁律：**绝不把用户需求、开发计划或 commit message 喂给画图代理**；盲审图谱完成后，由主代理装配 `artifacts_manifest.json`（含 `executive_summary`、`diagram_briefs` 等），把经代码验证的结构改动和最初问题/设计意图对齐呈现给人类。具体协议见 [blind-diff-protocol.md](./references/blind-diff-protocol.md)。
 
 ### 第 1 步：提取纯净代码增量（建立信息防火墙）
-运行 [extract_git_code_delta.py](./scripts/extract_git_code_delta.py)，只提取代码 diff 与 Python AST 结构变化（剥离 commit message）：
+运行 [extract_git_code_delta.py](./scripts/extract_git_code_delta.py)，只提取源码定义/修改的 AST 增量与 unified diff（剥离 commit message 与无关调用名）：
 
 ```bash
 python3 .agents/skills/arch-graph-diff/scripts/extract_git_code_delta.py \
@@ -73,12 +86,12 @@ python3 .agents/skills/arch-graph-diff/scripts/extract_git_code_delta.py \
 
 ### 第 2 步：启动盲审图谱同步子代理（Blind Synchronizer）
 调用 `invoke_subagent(TypeName="self", Role="Blind Diagram Synchronizer")`：
-- **严格仅允许传入**：本 `SKILL.md` + `./references/blind-diff-protocol.md`、`/tmp/base_diagrams`、`/tmp/delta_bundle.json`、`changed_files` 当前源码。
-- **严禁传入**：用户需求描述、实现计划、PR 描述、`git log` 提交信息。
-- 子代理保持已有概念的 `nid` 稳定，按真实改码同步 `diagrams/*.excalidraw`（必要时同步 `diagrams/hierarchy.json`），并运行 `verify_atlas.py`。
+- **严格仅允许传入**：本 `SKILL.md` + `./references/*`、`/tmp/base_diagrams`、`/tmp/delta_bundle.json`、`changed_files` 当前源码；
+- **严禁传入**：用户需求描述、实现计划、PR 描述、`git log` 提交信息；
+- 子代理保持稳定 `nid`、严格单父节点从属树与去黑话规则，同步图谱并运行 `verify_atlas.py`。
 
-### 第 3 步：装配「产物清单」并渲染架构演进审阅面板 v2
-在测试与演示跑通后，整理一份 `artifacts_manifest.json`（包含：`title`、`verdict`、`kpis`、`artifact_comparisons` 目录/账本前后对比、`data_snapshots` 挂载在变动节点 `nid` 上的真实运行样例），传给 [diff_atlas.py](./scripts/diff_atlas.py)：
+### 第 3 步：装配「金字塔审阅清单」并生成 HTML 审阅台
+整理 `artifacts_manifest.json`（包含：`executive_summary` 顶部总结论与问题-方案分组卡片、`diagram_briefs` 每层一句话结论与按流程排列的精简对照表、`kpis`、`artifact_comparisons`、必要 `data_snapshots`），运行 [diff_atlas.py](./scripts/diff_atlas.py)：
 
 ```bash
 python3 .agents/skills/arch-graph-diff/scripts/diff_atlas.py \
@@ -87,14 +100,13 @@ python3 .agents/skills/arch-graph-diff/scripts/diff_atlas.py \
   --hierarchy diagrams/hierarchy.json \
   --delta-bundle /tmp/delta_bundle.json \
   --artifacts-manifest /tmp/artifacts_manifest.json \
-  --excalidraw-diff-dir /tmp/diff_diagrams \
   --html-out <orca_scratch_dir>/graph-diff.html
 ```
 
-### 第 4 步：看产物 + 看逻辑图完成验收理解
-1. **先看上区「直观产物看板」**：看目录结构、输出 JSON 字段、测试结果和关键指标对比是否符合预期；
-2. **再看中区「L1 全局冒泡总图」**：原本清爽不改动，哪块子系统下层发生了变更，L1 对应节点亮起紫色虚线光圈 **`[↘ 下钻 L2_xx]`**；想搞懂它怎么实现的，**点一下节点即可逐层下钻到 L2 / L3**；
-3. **结合「真实数据样例」秒懂逻辑**：每个新增/修改/冒泡节点下方直接附带一行具体运行样本（如 `中途 OOM → 从 progress.jsonl 捞回 [0.49, 0.51]`），靠具象数字吃透新逻辑。
+### 第 4 步：按金字塔顺序快速 Review 验收
+1. **先看最上方「结论总览」**：10 秒内对齐本次解决了哪些老问题、哪块代码没动，以及 2–4 组改动归类（可直接点卡片跳转到对应分支图）；
+2. **再看「L1 全局图 → 从属分支图」**：默认先看完整的 L1 全貌，沿缩进从属树下钻到受影响的 L2 / L3，配合顶部「本层一句话结论」和「叠加 Diff / 左右对照」看清结构变化；
+3. **对照图下精简流程表**：按流程顺序读完「环节 | 改前 → 改后 | 具体例子」；只有想深挖细节时再点图上节点或展开「逐节点原始 Diff」。
 
 ---
 
@@ -102,7 +114,7 @@ python3 .agents/skills/arch-graph-diff/scripts/diff_atlas.py \
 
 | 脚本 | 职责 |
 |---|---|
-| [canvas_builder.py](./scripts/canvas_builder.py) | 确定性图谱画布库（稳定 `nid`、单位校验与 Liang-Barsky 零交叉校验） |
-| [verify_atlas.py](./scripts/verify_atlas.py) | 校验三层图完整性、`(symbol)` 锚点、几何间距与源码 AST 覆盖率 |
-| [extract_git_code_delta.py](./scripts/extract_git_code_delta.py) | 提取纯净 `git diff` + AST 增删改与受影响图谱（屏蔽 commit message） |
-| [diff_atlas.py](./scripts/diff_atlas.py) | 计算多轮 Graph Diff、`L1→L3` 冒泡下钻、疑点告警与带产物看板/数据样例的 HTML 审阅台 |
+| [canvas_builder.py](./scripts/canvas_builder.py) | 确定性图谱画布库（稳定 `nid`、行宽校验与零交叉走线） |
+| [verify_atlas.py](./scripts/verify_atlas.py) | 校验图集完整性、`(symbol)` 锚点、几何间距与源码覆盖率 |
+| [extract_git_code_delta.py](./scripts/extract_git_code_delta.py) | 提取纯净 `git diff` + AST 定义/改写增量与受影响图谱（屏蔽 commit message） |
+| [diff_atlas.py](./scripts/diff_atlas.py) | 计算从属树 Graph Diff、高亮聚焦与金字塔结构 HTML 审阅台 |

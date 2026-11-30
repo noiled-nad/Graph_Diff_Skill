@@ -219,8 +219,6 @@ def extract_delta(
             all_symbols.add(fn)
         for mf in ast_delta["modified_functions"]:
             all_symbols.add(mf["name"])
-            all_symbols.update(mf["added_calls"])
-            all_symbols.update(mf["removed_calls"])
         for cn in ast_delta["added_classes"] + ast_delta["removed_classes"]:
             all_symbols.add(cn)
         for mc in ast_delta["modified_classes"]:
